@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>เกมหมากฮอส - Ultimate Responsive Edition</title>
+    <style>
+        /* =========================================
+           1. CSS จัดการหน้าจอและการยืดขยาย (Responsive)
+           ========================================= */
+        :root {
+            --p1-color: #ff4757; 
+            --p2-color: #2f3542; 
+        }
+        
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; padding: 0; touch-action: manipulation; }
+        
+        body {
+            /* พื้นหลังสีรุ้งเคลื่อนไหว */
+            background: linear-gradient(135deg, #ff9a9e, #fecfef, #a18cd1, #fbc2eb, #8fd3f4, #84fab0, #e0c3fc, #8ec5fc);
+            background-size: 400% 400%;
+            animation: gradientMove 20s ease infinite;
+            color: white;
+            display: flex; justify-content: center; align-items: center; 
+            height: 100vh; overflow: hidden; /* ล็อกไม่ให้หน้าจอเลื่อน (ป้องกันปัญหาบนมือถือ) */
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        #game-container {
+            width: 100%; max-width: 700px; height: 100%; position: relative;
+            display: flex; flex-direction: column;
+        }
+
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+            background: rgba(15, 20, 25, 0.75); 
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            transition: opacity 0.3s ease; z-index: 10;
+            padding: max(20px, 4vmin); overflow-y: auto;
+        }
+        
+        .hidden { opacity: 0; pointer-events: none; z-index: -1; }
+        
+        /* การปรับขนาดฟอนต์ตามจอ (ใช้ vmin และ max) */
+        h1 { 
+            font-size: max(32px, 8vmin); margin-top: 2vh; margin-bottom: 3vh; text-align: center; 
+            background: linear-gradient(to right, #ffd700, #ff8c00, #ff0080, #bf00ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0px 4px 4px rgba(0,0,0,0.6));
+        }
+        h2 { font-size: max(22px, 5vmin); margin-bottom: 2vh; color: #00e5ff; text-shadow: 0 0 10px #00e5ff; }
+        
+        .top-bar { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 2vh; }
+        .stars-box { background: rgba(0,0,0,0.5); padding: 10px 20px; border-radius: 20px; color: #ffdd59; font-size: max(18px, 4.5vmin); font-weight: bold; box-shadow: 0 0 10px rgba(255, 221, 89, 0.3); }
+        
+        /* ปุ่มกดที่ปรับขนาดตามหน้าจอ */
+        button {
+            width: 100%; max-width: 450px; padding: max(15px, 2vh) 20px; margin: 1vh 0;
+            font-size: max(16px, 4vmin); font-weight: bold; color: white; 
+            border: 2px solid rgba(255,255,255,0.2); border-radius: 50px; cursor: pointer; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4); transition: all 0.2s;
+        }
+        button:active { transform: scale(0.95); }
+        button:disabled { background: #353b48 !important; color: #718093; border-color: transparent; box-shadow: none; cursor: not-allowed; }
+        
+        .btn-play { background: linear-gradient(45deg, #00b894, #00cec9); }
+        .btn-pvp { background: linear-gradient(45deg, #6c5ce7, #a29bfe); }
+        .btn-shop { background: linear-gradient(45deg, #e84393, #ff7675); }
+        .btn-back { background: linear-gradient(45deg, #d63031, #ff4757); width: auto; padding: 10px 25px; font-size: max(14px, 3.5vmin); }
+        
+        /* =========================================
+           2. กระดานเกม (ย่อขยายตามหน้าจอ)
+           ========================================= */
+        #game-status { font-size: max(20px, 5vmin); font-weight: bold; margin-bottom: 2vh; text-align: center; background: rgba(0,0,0,0.5); padding: 10px 30px; border-radius: 30px; }
+        
+        .board-wrapper {
+            /* ยึดขนาดตามด้านที่สั้นที่สุดของจอ (vmin) ทำให้กระดานเป็นจัตุรัสเสมอ */
+            width: 95vmin; max-width: 600px; 
+            height: 95vmin; max-height: 600px;
+            background: #1e272e; border: 4px solid var(--p1-color); border-radius: 12px;
+            box-shadow: 0 0 30px var(--p1-color);
+            margin: 0 auto; display: grid;
+            grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+            overflow: hidden; transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        
+        .cell { display: flex; justify-content: center; align-items: center; width: 100%; height: 100%; }
+        .cell.dark { background-color: #485460; }
+        .cell.light { background-color: #d2dae2; }
+        .cell.highlight { background-color: #ffeaa7 !important; cursor: pointer; box-shadow: inset 0 0 25px #fdcb6e; }
+        
+        /* ตัวหมาก */
+        .piece { 
+            width: 80%; height: 80%; border-radius: 50%; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.6), inset 0 -4px 10px rgba(0,0,0,0.5), inset 0 4px 10px rgba(255,255,255,0.4); 
+            pointer-events: none; transition: transform 0.2s;
+        }
+        .p1 { background-color: var(--p1-color); }
+        .p2 { background-color: var(--p2-color); }
+        .king { border: 3px solid #fff; display: flex; justify-content: center; align-items: center; color: #fff; font-size: max(16px, 4vmin); }
+        .king::after { content: '👑'; filter: drop-shadow(0 2px 2px #000); }
+        .selected { transform: scale(1.2); box-shadow: 0 0 20px #fff, inset 0 0 15px #fff; border: 3px solid white; z-index: 5; }
+
+        /* =========================================
+           3. ร้านค้าสกิน
+           ========================================= */
+        .shop-container { width: 100%; max-width: 550px; display: flex; flex-direction: column; gap: 15px; padding-bottom: 30px; }
+        .shop-item { 
+            background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 15px 20px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .skin-colors { display: flex; gap: 10px; margin-top: 8px; }
+        .skin-dot { width: max(25px, 5vmin); height: max(25px, 5vmin); border-radius: 50%; border: 2px solid white; box-shadow: 0 0 8px rgba(255,255,255,0.4); }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <div id="screen-menu" class="screen">
+        <div class="top-bar">
+            <div class="stars-box">⭐ ดาวของคุณ: <span id="ui-stars">0</span></div>
+        </div>
+        <h1>หมากฮอส<br>ULTIMATE</h1>
+        <button class="btn-play" onclick="goTo('screen-levels')">👤 เล่นกับบอท (สะสมดาว)</button>
+        <button class="btn-pvp" onclick="startMatch('pvp', 0)">👥 เล่นกับเพื่อน (2 Player)</button>
+        <button class="btn-shop" onclick="goTo('screen-shop')">🛒 ร้านค้าสกิน (15 แบบ)</button>
+    </div>
+
+    <div id="screen-levels" class="screen hidden">
+        <div class="top-bar"><button class="btn-back" onclick="goTo('screen-menu')">◀ กลับ</button></div>
+        <h2>เลือกระดับความยาก</h2>
+        <button class="btn-play" onclick="startMatch('bot', 1)">👶 ด่าน 1: ง่าย (รับ ⭐ 10)</button>
+        <button id="btn-lv2" class="btn-play" onclick="startMatch('bot', 2)" disabled>👦 ด่าน 2: ปานกลาง (รับ ⭐ 30)</button>
+        <button id="btn-lv3" class="btn-play" onclick="startMatch('bot', 3)" disabled>🤖 ด่าน 3: ยาก (รับ ⭐ 50)</button>
+        <p style="color:#bdc3c7; font-size: max(14px, 3.5vmin); margin-top: 2vh; text-align:center;">* ชนะด่านก่อนหน้าเพื่อปลดล็อกด่านถัดไป</p>
+    </div>
+
+    <div id="screen-shop" class="screen hidden">
+        <div class="top-bar">
+            <div class="stars-box">⭐ <span id="ui-shop-stars">0</span></div>
+            <button class="btn-back" onclick="goTo('screen-menu')">◀ กลับ</button>
+        </div>
+        <h2>ช้อปปิ้งสกินตัวหมาก</h2>
+        <div class="shop-container" id="shop-items-list"></div>
+    </div>
+
+    <div id="screen-game" class="screen hidden">
+        <div class="top-bar" style="margin-bottom: 1vh;">
+            <button class="btn-back" onclick="goTo('screen-menu')">🏳️ ยอมแพ้ / ออก</button>
+        </div>
+        <div id="game-status">ตาของคุณ (ผู้เล่น 1)</div>
+        <div class="board-wrapper" id="board-grid"></div>
+    </div>
+
+    <div id="screen-result" class="screen hidden" style="justify-content: center;">
+        <h1 id="result-title" style="font-size: max(40px, 10vmin);">ผู้เล่น 1 ชนะ!</h1>
+        <h2 id="result-reward" style="color: #ffdd59; font-size: max(26px, 7vmin); margin-bottom: 5vh;">ได้รับ ⭐ 0</h2>
+        <button class="btn-play" onclick="goTo('screen-menu')">กลับสู่เมนูหลัก</button>
+    </div>
+
+</div>
+
+<script>
+    // ==========================================
+    // ส่วนที่ 1: ระบบจัดการข้อมูลและร้านค้าสกิน 15 แบบ
+    // ==========================================
+    let profile = {
+        stars: parseInt(localStorage.getItem('hk_stars')) || 0,
+        level: parseInt(localStorage.getItem('hk_level')) || 1,
+        skins: JSON.parse(localStorage.getItem('hk_skins')) || ['s1'],
+        equipped: localStorage.getItem('hk_equipped') || 's1'
+    };
+
+    // จัดเต็มสกิน 15 แบบ ครบทุกสีสัน
+    const skinsDB = [
+        { id: 's1', name: '🔴⚫ คลาสสิก (แดง/ดำ)', p1: '#ff4757', p2: '#2f3542', price: 0 },
+        { id: 's2', name: '🔵🟤 เบสิก (น้ำเงิน/น้ำตาล)', p1: '#1e90ff', p2: '#8b4513', price: 10 },
+        { id: 's3', name: '🩵🩷 นีออนป๊อป (ฟ้า/ชมพู)', p1: '#00d2d3', p2: '#ff9ff3', price: 30 },
+        { id: 's4', name: '🍬 แคนดี้ (พีช/มิ้นต์)', p1: '#ff9a9e', p2: '#81ecec', price: 50 },
+        { id: 's5', name: '🔥❄️ ไฟและน้ำแข็ง', p1: '#ff6b6b', p2: '#48dbfb', price: 80 },
+        { id: 's6', name: '🌲 ป่าลึก (เขียว/น้ำตาลเข้ม)', p1: '#009432', p2: '#6F1E51', price: 100 },
+        { id: 's7', name: '☣️ ท็อกซิก (เขียวมะนาว/ม่วง)', p1: '#badc58', p2: '#9b59b6', price: 120 },
+        { id: 's8', name: '⚡ ไซเบอร์พังก์ (เหลือง/ชมพู)', p1: '#f1c40f', p2: '#e84393', price: 150 },
+        { id: 's9', name: '🌊 โอเชียน (น้ำเงินเข้ม/ฟ้า)', p1: '#0652DD', p2: '#12CBC4', price: 180 },
+        { id: 's10', name: '🌅 ซันเซ็ต (ส้ม/เหลืองทอง)', p1: '#ff9f43', p2: '#feca57', price: 200 },
+        { id: 's11', name: '⚪⚫ ดาร์กโหมด (ขาว/เทา)', p1: '#f5f6fa', p2: '#353b48', price: 220 },
+        { id: 's12', name: '🌌 กาแล็กซี (ม่วงอวกาศ/ทอง)', p1: '#833471', p2: '#FFC312', price: 250 },
+        { id: 's13', name: '🩸 แวมไพร์ (เลือดหมู/ดำสนิท)', p1: '#b71540', p2: '#0a0a0a', price: 280 },
+        { id: 's14', name: '💎 ไดมอนด์ (ขาวมุก/ฟ้าใส)', p1: '#ffffff', p2: '#7efff5', price: 300 },
+        { id: 's15', name: '👑 แกรนด์รอยัล (ทองคำ/ดำ)', p1: '#e1b12c', p2: '#1e272e', price: 350 }
+    ];
+
+    function saveData() {
+        localStorage.setItem('hk_stars', profile.stars);
+        localStorage.setItem('hk_level', profile.level);
+        localStorage.setItem('hk_skins', JSON.stringify(profile.skins));
+        localStorage.setItem('hk_equipped', profile.equipped);
+        refreshUI();
+    }
+
+    function refreshUI() {
+        document.getElementById('ui-stars').innerText = profile.stars;
+        document.getElementById('ui-shop-stars').innerText = profile.stars;
+        
+        document.getElementById('btn-lv2').disabled = profile.level < 2;
+        document.getElementById('btn-lv3').disabled = profile.level < 3;
+        document.getElementById('btn-lv2').innerText = profile.level < 2 ? "🔒 ล็อก (ชนะด่าน 1)" : "👦 ด่าน 2: ปานกลาง (⭐ 30)";
+        document.getElementById('btn-lv3').innerText = profile.level < 3 ? "🔒 ล็อก (ชนะด่าน 2)" : "🤖 ด่าน 3: ยาก (⭐ 50)";
+
+        let skinObj = skinsDB.find(s => s.id === profile.equipped);
+        document.documentElement.style.setProperty('--p1-color', skinObj.p1);
+        document.documentElement.style.setProperty('--p2-color', skinObj.p2);
+        
+        // ให้สีกรอบกระดานเปลี่ยนตามสกิน
+        document.querySelector('.board-wrapper').style.borderColor = skinObj.p1;
+        document.querySelector('.board-wrapper').style.boxShadow = `0 0 20px ${skinObj.p1}`;
+    }
+
+    function goTo(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+        document.getElementById(screenId).classList.remove('hidden');
+        if(screenId === 'screen-shop') renderShop();
+        refreshUI();
+    }
+
+    function renderShop() {
+        const container = document.getElementById('shop-items-list');
+        container.innerHTML = '';
+        
+        skinsDB.forEach(skin => {
+            let isOwned = profile.skins.includes(skin.id);
+            let isEquip = profile.equipped === skin.id;
+            
+            let btnHTML = '';
+            if (isEquip) {
+                btnHTML = `<button style="width:auto; padding:10px 20px; margin:0; background:rgba(255,255,255,0.3);" disabled>ใช้อยู่</button>`;
+            } else if (isOwned) {
+                btnHTML = `<button class="btn-play" style="width:auto; padding:10px 20px; margin:0;" onclick="equip('${skin.id}')">เปลี่ยน</button>`;
+            } else {
+                let canBuy = profile.stars >= skin.price;
+                btnHTML = `<button style="width:auto; padding:10px 20px; margin:0; background:${canBuy ? '#f1c40f' : '#e74c3c'}; color:black;" 
+                        ${!canBuy ? 'disabled' : ''} onclick="buy('${skin.id}', ${skin.price})">⭐ ${skin.price}</button>`;
+            }
+
+            container.innerHTML += `
+                <div class="shop-item">
+                    <div style="flex:1;">
+                        <strong style="font-size: max(16px, 3.8vmin);">${skin.name}</strong>
+                        <div class="skin-colors">
+                            <div class="skin-dot" style="background:${skin.p1}"></div>
+                            <div class="skin-dot" style="background:${skin.p2}"></div>
+                        </div>
+                    </div>
+                    ${btnHTML}
+                </div>
+            `;
+        });
+    }
+
+    function buy(id, price) {
+        if (profile.stars >= price) {
+            profile.stars -= price;
+            profile.skins.push(id);
+            saveData();
+            renderShop();
+        }
+    }
+
+    function equip(id) {
+        profile.equipped = id;
+        saveData();
+        renderShop();
+    }
+
+    // ==========================================
+    // ส่วนที่ 2: ระบบเกมหมากฮอส (Engine)
+    // ==========================================
+    let board = [];
+    let turn = 1; 
+    let gameMode = 'pvp'; 
+    let botDifficulty = 1; 
+    let selectedPiece = null; 
+    let validMoves = [];
+    let isBotThinking = false;
+
+    function startMatch(mode, diff) {
+        gameMode = mode;
+        botDifficulty = diff;
+        turn = 1;
+        selectedPiece = null;
+        validMoves = [];
+        isBotThinking = false;
+        
+        // รีเซ็ตกระดาน 8x8
+        board = Array(8).fill().map(() => Array(8).fill(0));
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if ((r + c) % 2 !== 0) {
+                    if (r < 3) board[r][c] = 2; // หมากศัตรู (บน)
+                    if (r > 4) board[r][c] = 1; // หมากเรา (ล่าง)
+                }
+            }
+        }
+        
+        goTo('screen-game');
+        drawBoard();
+        updateGameStatus();
+    }
+
+    function isPlayerPiece(val, pNum) {
+        if (pNum === 1) return val === 1 || val === 3;
+        if (pNum === 2) return val === 2 || val === 4;
+        return false;
+    }
+
+    // กฎหมากฮอส: คำนวณตาเดิน และบังคับกิน
+    function fetchMoves(pNum, currentBoard) {
+        let allMoves = [];
+        let hasJump = false;
+
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                let piece = currentBoard[r][c];
+                if (isPlayerPiece(piece, pNum)) {
+                    let dirs = [];
+                    if (piece === 1) dirs = [[-1, -1], [-1, 1]]; // P1 เดินขึ้น
+                    else if (piece === 2) dirs = [[1, -1], [1, 1]]; // P2 เดินลง
+                    else dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]]; // King เดิน 4 ทิศ
+
+                    dirs.forEach(d => {
+                        let nr = r + d[0], nc = c + d[1];
+                        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+                            if (currentBoard[nr][nc] === 0) {
+                                allMoves.push({ from: {r, c}, to: {r: nr, c: nc}, isJump: false });
+                            } else if (!isPlayerPiece(currentBoard[nr][nc], pNum)) {
+                                // เช็คกระโดดกิน
+                                let jr = nr + d[0], jc = nc + d[1];
+                                if (jr >= 0 && jr < 8 && jc >= 0 && jc < 8 && currentBoard[jr][jc] === 0) {
+                                    allMoves.push({ from: {r, c}, to: {r: jr, c: jc}, isJump: true, capR: nr, capC: nc });
+                                    hasJump = true;
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
+        // ถ้ามีการกิน ต้องบังคับห้ามเดินธรรมดา
+        return hasJump ? allMoves.filter(m => m.isJump) : allMoves;
+    }
+
+    function drawBoard() {
+        const boardDiv = document.getElementById('board-grid');
+        boardDiv.innerHTML = '';
+        
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                let cell = document.createElement('div');
+                cell.className = `cell ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+                
+                // ไฮไลต์ตาที่เดินได้
+                if (validMoves.some(m => m.to.r === r && m.to.c === c)) {
+                    cell.classList.add('highlight');
+                }
+                
+                cell.onclick = () => onCellClick(r, c);
+
+                let val = board[r][c];
+                if (val !== 0) {
+                    let piece = document.createElement('div');
+                    piece.className = `piece ${val === 1 || val === 3 ? 'p1' : 'p2'} ${val > 2 ? 'king' : ''}`;
+                    if (selectedPiece && selectedPiece.r === r && selectedPiece.c === c) piece.classList.add('selected');
+                    cell.appendChild(piece);
+                }
+                boardDiv.appendChild(cell);
+            }
+        }
+    }
+
+    function updateGameStatus() {
+        const status = document.getElementById('game-status');
+        let skin = skinsDB.find(s => s.id === profile.equipped);
+        if (turn === 1) {
+            status.innerHTML = `<span style="color:${skin.p1}; text-shadow: 0 0 10px ${skin.p1};">ตาของคุณ (ผู้เล่น 1)</span>`;
+        } else {
+            status.innerHTML = gameMode === 'bot' ? 
+                `<span style="color:${skin.p2}; text-shadow: 0 0 10px ${skin.p2};">บอทกำลังคิด...</span>` : 
+                `<span style="color:${skin.p2}; text-shadow: 0 0 10px ${skin.p2};">ตาของผู้เล่น 2</span>`;
+        }
+    }
+
+    function onCellClick(r, c) {
+        if (isBotThinking || (gameMode === 'bot' && turn === 2)) return;
+
+        // เลือกหมากตัวเอง
+        if (board[r][c] !== 0 && isPlayerPiece(board[r][c], turn)) {
+            let allowed = fetchMoves(turn, board);
+            validMoves = allowed.filter(m => m.from.r === r && m.from.c === c);
+            selectedPiece = validMoves.length > 0 ? { r, c } : null;
+            drawBoard();
+            return;
+        }
+
+        // สั่งเดิน
+        if (selectedPiece) {
+            let move = validMoves.find(m => m.to.r === r && m.to.c === c);
+            if (move) executeMove(move);
+        }
+    }
+
+    function executeMove(move) {
+        let piece = board[move.from.r][move.from.c];
+        board[move.to.r][move.to.c] = piece;
+        board[move.from.r][move.from.c] = 0;
+
+        // ลบตัวที่ถูกกิน
+        if (move.isJump) board[move.capR][move.capC] = 0;
+
+        // เลื่อนขั้นเป็น King (เข้าฮอส)
+        if (piece === 1 && move.to.r === 0) board[move.to.r][move.to.c] = 3;
+        if (piece === 2 && move.to.r === 7) board[move.to.r][move.to.c] = 4;
+
+        selectedPiece = null;
+        validMoves = [];
+        
+        checkWin();
+        if(document.getElementById('screen-game').classList.contains('hidden')) return; // ถ้าจบเกมแล้วออกเลย
+
+        turn = turn === 1 ? 2 : 1;
+        drawBoard();
+        updateGameStatus();
+
+        if (gameMode === 'bot' && turn === 2) {
+            isBotThinking = true;
+            setTimeout(playBot, 700); // หน่วงเวลาให้บอทคิด
+        }
+    }
+
+    // ==========================================
+    // ส่วนที่ 3: ระบบ AI
+    // ==========================================
+    function playBot() {
+        let possibleMoves = fetchMoves(2, board);
+        if (possibleMoves.length === 0) {
+            showResult(1); return; // ไม่มีตาเดิน = แพ้
+        }
+
+        let bestMove;
+
+        if (botDifficulty === 1 || botDifficulty === 2) {
+            // ง่าย และ กลาง: สุ่มเดิน (เพราะระบบบังคับกินจัดการเรื่องความโลภให้แล้ว)
+            bestMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+        }
+        else if (botDifficulty === 3) {
+            // ยาก: จำลองล่วงหน้า เลี่ยงตาที่เดินแล้วโดนกิน
+            let safeMoves = possibleMoves.filter(m => {
+                let simBoard = JSON.parse(JSON.stringify(board));
+                simBoard[m.to.r][m.to.c] = simBoard[m.from.r][m.from.c];
+                simBoard[m.from.r][m.from.c] = 0;
+                if (m.isJump) simBoard[m.capR][m.capC] = 0;
+                
+                let p1Moves = fetchMoves(1, simBoard);
+                return !p1Moves.some(p1m => p1m.isJump); 
+            });
+
+            if (safeMoves.length > 0) {
+                bestMove = safeMoves[Math.floor(Math.random() * safeMoves.length)];
+            } else {
+                bestMove = possibleMoves[Math.floor(Math.random() * possibleMoves.length)];
+            }
+        }
+
+        executeMove(bestMove);
+        isBotThinking = false;
+    }
+
+    function checkWin() {
+        let p1Count = 0, p2Count = 0;
+        let p1Moves = fetchMoves(1, board).length;
+        let p2Moves = fetchMoves(2, board).length;
+
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (isPlayerPiece(board[r][c], 1)) p1Count++;
+                if (isPlayerPiece(board[r][c], 2)) p2Count++;
+            }
+        }
+
+        if (p2Count === 0 || (turn === 2 && p2Moves === 0)) showResult(1);
+        else if (p1Count === 0 || (turn === 1 && p1Moves === 0)) showResult(2);
+    }
+
+    function showResult(winner) {
+        goTo('screen-result');
+        const title = document.getElementById('result-title');
+        const reward = document.getElementById('result-reward');
+        
+        if (gameMode === 'bot') {
+            if (winner === 1) {
+                title.innerText = "🏆 คุณชนะ!";
+                title.style.color = "#00e676";
+                title.style.textShadow = "0 0 20px #00e676";
+                
+                let starsEarned = (botDifficulty === 1) ? 10 : (botDifficulty === 2 ? 30 : 50);
+                reward.innerText = `ได้รับ ⭐ ${starsEarned} ดาว`;
+                profile.stars += starsEarned;
+
+                // ปลดล็อกด่าน
+                if (botDifficulty === 1 && profile.level < 2) profile.level = 2;
+                if (botDifficulty === 2 && profile.level < 3) profile.level = 3;
+                saveData();
+            } else {
+                title.innerText = "💀 คุณแพ้บอท!";
+                title.style.color = "#ff4757";
+                title.style.textShadow = "0 0 20px #ff4757";
+                reward.innerText = "ฝึกฝนแล้วมาลองใหม่นะ";
+            }
+        } else {
+            let skin = skinsDB.find(s => s.id === profile.equipped);
+            title.innerText = `🎉 ผู้เล่น ${winner} ชนะ!`;
+            title.style.color = winner === 1 ? skin.p1 : skin.p2;
+            title.style.textShadow = `0 0 20px ${winner === 1 ? skin.p1 : skin.p2}`;
+            reward.innerText = "โหมดเล่นกับเพื่อน (ไม่ได้รับดาว)";
+        }
+    }
+
+    // เริ่มทำงานเมื่อเปิดหน้าเว็บ
+    window.onload = refreshUI;
+</script>
+</body>
+</html>
